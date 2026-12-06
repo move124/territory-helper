@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Territory Helper</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#ffffff">
+<script src="lib/xlsx.mini.min.js"></script>
+</head>
+<body>
+<header>
+  <h1>Territory Helper</h1>
+  <nav>
+    <a href="#/">Territories</a> |
+    <a href="#/sheet">PDF &rarr; Spreadsheet</a> |
+    <a href="#/help">Help</a>
+  </nav>
+  <hr>
+</header>
+
+<main id="app"><p>Loading...</p></main>
+
+<footer>
+  <hr>
+  <small>Territory Helper v1. Everything stays on this device - nothing is uploaded except street addresses for the map lookup.</small>
+</footer>
+
+<!-- help page (shown by app.js) -->
+<template id="help-text">
+  <h2>Help</h2>
+
+  <h3>Getting the PDF out of Alba</h3>
+  <ol>
+    <li>Open the territory in Alba and click <b>Print</b>.</li>
+    <li>In the print window, set the printer / destination to <b>Save as PDF</b> (Chrome or Edge).</li>
+    <li>Do <b>not</b> use "Microsoft Print to PDF" - that one turns the text into a picture.
+        The app can still read those (with text recognition), but it's slower and can make spelling mistakes.</li>
+  </ol>
+
+  <h3>Making a route</h3>
+  <ol>
+    <li>On <a href="#/">Territories</a>, load the PDF.</li>
+    <li>Click <b>Plan route</b>. Type your name once (it's remembered).</li>
+    <li>Your RVs and Bible studies are ticked. Other people's RVs/BSs and Do Not Calls are unticked.
+        You can tick/untick anything.</li>
+    <li>Pick your current location or type a starting address, then <b>Make route</b>.</li>
+    <li>Go stop by stop. Each stop has buttons to open Google Maps, Apple Maps or Waze.
+        Buildings close together are one stop: park once and walk.</li>
+    <li>Mark each address <b>NH</b> / <b>Done</b> / <b>Not interested</b>. At the end you get text to copy into Alba.</li>
+  </ol>
+  <p>How RVs / studies are found: a line in the notes like <code>RV Lorna Gamboa</code>, <code>RV - Lorna Gamboa</code>,
+     <code>BS Lorna Gamboa</code> or <code>Lorna RV</code>.</p>
+
+  <h3>Spreadsheet</h3>
+  <p>On <a href="#/sheet">PDF &rarr; Spreadsheet</a>, pick a PDF and click Download. One territory = one Excel file,
+     sorted by street, then house number, then unit. Opens in Excel, Google Sheets or Numbers.</p>
+
+  <h3>Install on your phone</h3>
+  <ul>
+    <li><b>iPhone:</b> open this page in Safari, tap Share, then <b>Add to Home Screen</b>.</li>
+    <li><b>Android:</b> open in Chrome, tap the &#8942; menu, then <b>Add to Home screen</b> / <b>Install app</b>.</li>
+  </ul>
+
+  <h3>Privacy</h3>
+  <p>Territories are saved only in this browser on this device. To find addresses on the map, only the street address
+     (no names or phone numbers) is sent to OpenStreetMap. Driving times come from the free OSRM service
+     (only map points are sent). Delete a territory with the Delete button when you're done with it.</p>
+</template>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

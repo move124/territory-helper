@@ -1,0 +1,72 @@
+/* plain on purpose */
+body {
+  font-family: "Times New Roman", Times, serif;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 8px 12px 40px;
+  background: white;
+  color: black;
+  font-size: 17px;
+  line-height: 1.35;
+}
+h1 { margin: 6px 0; font-size: 26px; }
+h2 { font-size: 22px; }
+h3 { font-size: 18px; margin: 18px 0 6px; }
+nav a.here { font-weight: bold; }
+a { color: blue; }
+a:visited { color: purple; }
+
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid black; padding: 3px 5px; text-align: left; vertical-align: top; }
+th { background: #ddd; }
+.scroll { overflow-x: auto; }
+table.sheet td, table.sheet th { font-size: 13px; white-space: nowrap; }
+
+button, .button, input, select {
+  font-size: 16px;
+  font-family: inherit;
+}
+button, .button {
+  padding: 6px 10px;
+  margin: 2px 0;
+  border: 1px solid black;
+  background: #eee;
+  color: black;
+  text-decoration: none;
+  display: inline-block;
+  cursor: pointer;
+  border-radius: 0;
+}
+button:active, .button:active { background: #ccc; }
+button:disabled { color: #999; border-color: #999; }
+button.big { font-size: 19px; padding: 10px 18px; font-weight: bold; }
+button.small { font-size: 13px; padding: 1px 5px; }
+button.on { background: black; color: white; }
+td.btns button { margin: 2px; }
+
+fieldset { margin: 12px 0; border: 1px solid black; }
+legend { font-weight: bold; }
+
+.status { white-space: pre-wrap; font-family: monospace; font-size: 13px; }
+.warn { color: #a00; }
+
+/* address table rows */
+tr.dnc td { text-decoration: line-through; color: #888; }
+tr.other td { color: #666; }
+tr.mine td { font-weight: bold; }
+
+/* stop screen */
+.stophead { display: flex; justify-content: space-between; align-items: baseline; }
+.stophead h2 { margin: 6px 0; }
+.dest { font-size: 20px; }
+.mapbtns .button { margin-right: 6px; font-size: 17px; padding: 10px 12px; }
+.card { border: 1px solid black; padding: 6px 8px; margin: 6px 0; }
+.card.mine { border-width: 3px; }
+.card.other, .card.dnc { color: #666; }
+.tag { border: 1px solid black; padding: 0 4px; font-size: 14px; font-weight: bold; }
+.notes { margin: 4px 0; padding-left: 20px; font-size: 15px; }
+.marks { margin-top: 4px; }
+.navbtns { display: flex; justify-content: space-between; margin-top: 18px; position: sticky; bottom: 0; background: white; padding: 8px 0; border-top: 1px solid black; }
+.navbtns button { font-size: 19px; padding: 10px 18px; }
+ol.stops li { margin-bottom: 6px; }
+footer { margin-top: 30px; color: #555; }
