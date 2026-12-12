@@ -7,6 +7,8 @@ import { parsePages, parseAddress, isMine, compareAddresses } from "./parse.js";
 import { planRoute, geocodeText } from "./route.js";
 import { downloadXlsx, sheetRows, SHEET_COLUMNS } from "./sheet.js";
 import { noteEntries } from "./notes.js";
+import { parseCsv, toCsv } from "./csv.js";
+import { cleanNotes } from "./clean.js";
 
 const $app = document.getElementById("app");
 
@@ -92,6 +94,7 @@ const screens = {
   done,
   sheet,
   help,
+  admin,
 };
 
 function render() {
@@ -555,6 +558,143 @@ function sheet(code) {
   const pick = document.getElementById("pick");
   if (pick) pick.onchange = () => pick.value && go("#/sheet/" + enc(pick.value));
   document.getElementById("pdf").onchange = (e) => importFiles([...e.target.files], (terr) => show(terr));
+}
+
+// ===== ADMIN (password) =====
+// shortcut: the password check runs in the browser, so it only keeps casual users out.
+// The real protection is that only Alba admins can export the CSV this page needs.
+const ADMIN_HASH = "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4"; // sha-256 of the password
+
+async function sha256(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+let adminData = null; // { fileName, header, records, edits: {Address_ID: text} }
+
+function admin() {
+  if (sessionStorage.getItem("th_admin") !== "1") {
+    $app.innerHTML = `
+      <h2>Admin</h2>
+      <p>Enter the admin password.</p>
+      <form id="login"><input type="password" id="pw" autocomplete="current-password" inputmode="numeric">
+        <button>Unlock</button></form>
+      <p id="pwmsg" class="warn"></p>`;
+    document.getElementById("pw").focus();
+    document.getElementById("login").onsubmit = async (e) => {
+      e.preventDefault();
+      if ((await sha256(document.getElementById("pw").value)) === ADMIN_HASH) {
+        sessionStorage.setItem("th_admin", "1");
+        admin();
+      } else document.getElementById("pwmsg").textContent = "Wrong password.";
+    };
+    return;
+  }
+
+  const opts = load("th_clean_opts", { keepRv: true, keep411: false, show: "changed" });
+  $app.innerHTML = `
+    <div class="stophead"><h2>Admin: clean up notes</h2><button id="lock" class="small">Lock</button></div>
+    <p>In Alba, export the territory's addresses as CSV and load the file here. Each note is shortened to the
+       <b>newest entry</b>. Only the Notes column changes. Everything else stays exactly as exported.</p>
+    <p><input type="file" id="csv" accept=".csv,text/csv"></p>
+    <fieldset><legend>Rules</legend>
+      <label><input type="checkbox" id="keepRv" ${opts.keepRv ? "checked" : ""}> Keep "RV name" / "BS name"</label><br>
+      <label><input type="checkbox" id="keep411" ${opts.keep411 ? "checked" : ""}> Keep "Canada411"</label><br>
+      <small>Do Not Call addresses and notes with no dates are never changed.</small>
+    </fieldset>
+    <div id="result"></div>`;
+
+  document.getElementById("lock").onclick = () => {
+    sessionStorage.removeItem("th_admin");
+    adminData = null;
+    admin();
+  };
+  for (const id of ["keepRv", "keep411"]) {
+    document.getElementById(id).onchange = (e) => {
+      opts[id] = e.target.checked;
+      save("th_clean_opts", opts);
+      showResult();
+    };
+  }
+  document.getElementById("csv").onchange = async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const { header, records } = parseCsv(await f.text());
+    if (!header.includes("Notes") || !header.includes("Address_ID")) {
+      document.getElementById("result").innerHTML = `<p class="warn">This doesn't look like an Alba address export (no Notes / Address_ID columns).</p>`;
+      return;
+    }
+    adminData = { fileName: f.name, header, records, edits: {} };
+    showResult();
+  };
+  showResult();
+
+  function cleaned(r) {
+    const c = cleanNotes(r.Notes, { keepRv: opts.keepRv, keep411: opts.keep411, status: r.Status });
+    if (r.Address_ID in adminData.edits) return { ...c, notes: adminData.edits[r.Address_ID], edited: true };
+    return c;
+  }
+
+  function showResult() {
+    const box = document.getElementById("result");
+    if (!adminData) return (box.innerHTML = "");
+    const rows = adminData.records.map((r) => ({ r, c: cleaned(r) }));
+    const changed = rows.filter((x) => x.c.notes !== x.r.Notes);
+    const check = rows.filter((x) => x.c.flags.length);
+    const list = opts.show === "check" ? check : opts.show === "all" ? rows : changed;
+    box.innerHTML = `
+      <p><b>${esc(adminData.fileName)}</b>: ${rows.length} addresses, <b>${changed.length}</b> notes shortened,
+         <b>${check.length}</b> to check by hand.</p>
+      <p>Show:
+        <select id="show">
+          <option value="changed" ${opts.show === "changed" ? "selected" : ""}>Changed (${changed.length})</option>
+          <option value="check" ${opts.show === "check" ? "selected" : ""}>Needs checking (${check.length})</option>
+          <option value="all" ${opts.show === "all" ? "selected" : ""}>All (${rows.length})</option>
+        </select>
+        <button id="dl" class="big">Download cleaned CSV</button></p>
+      <div class="scroll"><table>
+        <tr><th>Address</th><th>Old notes</th><th>New notes (you can edit)</th></tr>
+        ${list
+          .map(
+            ({ r, c }) => `<tr>
+          <td><b>${esc([r.Suite, r.Address].filter(Boolean).join(", "))}</b><br>${esc(r.Name)}<br><small>${esc(r.Status)}</small></td>
+          <td><small>${esc(r.Notes)}</small></td>
+          <td><textarea data-id="${esc(r.Address_ID)}" rows="3">${esc(c.notes)}</textarea>
+            ${c.flags.map((f) => `<div class="warn"><small>&#9888; ${esc(f)}</small></div>`).join("")}
+            ${c.edited ? `<small>edited by hand <button class="small" data-undo="${esc(r.Address_ID)}">undo</button></small>` : ""}</td>
+        </tr>`
+          )
+          .join("")}
+      </table></div>
+      <p><small>Tip: try importing one territory into Alba first to make sure it updates the existing addresses.</small></p>`;
+
+    document.getElementById("show").onchange = (e) => {
+      opts.show = e.target.value;
+      save("th_clean_opts", opts);
+      showResult();
+    };
+    box.querySelectorAll("textarea[data-id]").forEach((t) => {
+      t.onchange = () => {
+        adminData.edits[t.dataset.id] = t.value.trim();
+        showResult();
+      };
+    });
+    box.querySelectorAll("[data-undo]").forEach((b) => {
+      b.onclick = () => {
+        delete adminData.edits[b.dataset.undo];
+        showResult();
+      };
+    });
+    document.getElementById("dl").onclick = () => {
+      const out = adminData.records.map((r) => ({ ...r, Notes: cleaned(r).notes }));
+      const blob = new Blob([toCsv(adminData.header, out)], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = adminData.fileName.replace(/\.csv$/i, "") + "-cleaned.csv";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    };
+  }
 }
 
 // ===== HELP =====

@@ -228,3 +228,6 @@ details summary { cursor: pointer; font-size: 14px; color: var(--muted); }
 textarea { width: 100%; }
 footer { margin-top: 36px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); }
 footer hr { display: none; }
+
+/* admin: give the editable notes room */
+td textarea { min-width: 260px; font-size: 15px; }

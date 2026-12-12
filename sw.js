@@ -1,9 +1,9 @@
 // sw.js - lets the app open without internet (after the first visit).
 // Change VERSION when you update the app so phones get the new files.
-const VERSION = "th-v2";
+const VERSION = "th-v3";
 const FILES = [
   "./", "index.html", "style.css", "manifest.json", "icon-192.png",
-  "js/app.js", "js/parse.js", "js/pdfread.js", "js/route.js", "js/sheet.js", "js/notes.js",
+  "js/app.js", "js/parse.js", "js/pdfread.js", "js/route.js", "js/sheet.js", "js/notes.js", "js/csv.js", "js/clean.js",
   "lib/pdf.min.mjs", "lib/pdf.worker.min.mjs", "lib/xlsx.mini.min.js",
 ];
 
