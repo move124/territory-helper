@@ -8,25 +8,38 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#f6f6f4">
+<script>
+  // apply saved theme before the page draws (no white flash in dark mode)
+  function applyTheme(t) {
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+    else delete document.documentElement.dataset.theme;
+    var dark = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+    document.querySelector('meta[name="theme-color"]').content = dark ? "#161618" : "#f6f6f4";
+  }
+  applyTheme(localStorage.getItem("th_theme") || "auto");
+</script>
 <script src="lib/xlsx.mini.min.js"></script>
 </head>
 <body>
 <header>
   <h1>Territory Helper</h1>
   <nav>
-    <a href="#/">Territories</a> |
-    <a href="#/sheet">PDF &rarr; Spreadsheet</a> |
+    <a href="#/">Territories</a>
+    <a href="#/sheet">PDF &rarr; Spreadsheet</a>
     <a href="#/help">Help</a>
+    <select id="theme" aria-label="Theme">
+      <option value="auto">Auto</option>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
   </nav>
-  <hr>
 </header>
 
 <main id="app"><p>Loading...</p></main>
 
 <footer>
-  <hr>
-  <small>Territory Helper v1. Everything stays on this device - nothing is uploaded except street addresses for the map lookup.</small>
+  <small>Territory Helper v2. Everything stays on this device - nothing is uploaded except street addresses for the map lookup.</small>
 </footer>
 
 <!-- help page (shown by app.js) -->
@@ -71,6 +84,18 @@
      (only map points are sent). Delete a territory with the Delete button when you're done with it.</p>
 </template>
 
+<script>
+  var themeBox = document.getElementById("theme");
+  themeBox.value = localStorage.getItem("th_theme") || "auto";
+  themeBox.onchange = function () {
+    localStorage.setItem("th_theme", themeBox.value);
+    applyTheme(themeBox.value);
+  };
+  // in Auto, follow the device if it switches light/dark while the app is open
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () {
+    applyTheme(themeBox.value);
+  });
+</script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>
