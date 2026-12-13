@@ -173,18 +173,21 @@ export function compareAddresses(a, b) {
 
 // ---------- RV / BS ----------
 
+const FILLER = new Set(["by", "sister", "brother", "sis", "bro"]);
 function nameTokens(s) {
-  return s.toLowerCase().replace(/[^a-z\s]/g, " ").split(/\s+/).filter(Boolean);
+  return s.toLowerCase().replace(/[^a-z\s]/g, " ").split(/\s+/).filter((w) => w && !FILLER.has(w));
 }
 
-// finds lines like "RV Alma Montero" or "BS Lorna Gamboa" in the notes
+// "RV Alma Montero", "RV - Cecilia Rosario", "RV by Ruth Austria", "R.V. BY SISTER ARCILLA", "BS Lorna Gamboa"
+export const RV_RE = /\b(R\.?\s?V\.?|B\.?\s?S\.?)(?:\s*(?:by|-|:))?\s+((?:sister|brother|sis\.?|bro\.?)\s+)?([A-Z][\w.'-]*(?:\s+(?!through\b|by\b)[A-Z][\w.'-]*){0,3})/i;
+
+// finds RV / BS mentions anywhere in the notes (one per line)
 export function findTags(notes) {
   const tags = [];
-  for (const line of notes.split("\n")) {
-    const m = line.match(/^\s*(RV|BS|R\.V\.|B\.S\.)\s*[-:]?\s+([A-Za-z].*)$/i);
+  for (const line of (notes || "").split("\n")) {
+    const m = line.match(RV_RE);
     if (m) {
-      const type = m[1].toUpperCase().replace(/\./g, "");
-      tags.push({ type, who: clean(m[2]) });
+      tags.push({ type: /^b/i.test(m[1]) ? "BS" : "RV", who: clean(m[3]) });
       continue;
     }
     // "Alma RV" style (name first)
@@ -196,12 +199,18 @@ export function findTags(notes) {
   return tags;
 }
 
-// does "Alma Montero" belong to the person who typed "alma montero" / "Alma"?
+// does the RV/BS name in the notes belong to the person using the app?
+// "Ruth A." matches "Ruth Austria", "Alma" matches "Alma Montero", "Alma" (typed) matches "Alma Montero".
+// The first names must match, then every word of the shorter name must match a word of the longer one.
 export function isMine(who, myName) {
   const mine = nameTokens(myName);
-  if (!mine.length) return false;
   const theirs = nameTokens(who);
-  return mine.every((t) => theirs.some((x) => x === t || (t.length > 2 && x.startsWith(t))));
+  if (!mine.length || !theirs.length) return false;
+  const same = (a, b) => a === b || (a.length === 1 && b[0] === a) || (b.length === 1 && a[0] === b) ||
+    (a.length > 2 && b.startsWith(a)) || (b.length > 2 && a.startsWith(b));
+  if (!same(mine[0], theirs[0])) return false;
+  const [short, long] = mine.length <= theirs.length ? [mine, theirs] : [theirs, mine];
+  return short.every((t) => long.some((x) => same(t, x)));
 }
 
 // ---------- main parser ----------
@@ -379,7 +388,7 @@ export function parsePages(pages, filename = "") {
   return terr;
 }
 
-function normalizeStatus(s) {
+export function normalizeStatus(s) {
   const t = s.toLowerCase();
   if (t.includes("not") && t.includes("call")) return "Do Not Call";
   if (t.includes("valid")) return "Valid";

@@ -255,7 +255,8 @@ export async function planRoute(addresses, start, options) {
     onStatus(`Finding addresses on the map: ${i} of ${buildings.length} (${b.label})`);
     let g = null;
     try {
-      g = await geocodeBuilding(b.sample);
+      // CSV exports already have Alba's map location
+      g = b.sample.lat != null ? { lat: b.sample.lat, lon: b.sample.lon } : await geocodeBuilding(b.sample);
     } catch (e) {
       onStatus("Map lookup error: " + e.message);
     }

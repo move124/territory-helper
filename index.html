@@ -39,7 +39,7 @@
 <main id="app"><p>Loading...</p></main>
 
 <footer>
-  <small>Territory Helper v3. Everything stays on this device - nothing is uploaded except street addresses for the map lookup.
+  <small>Territory Helper v4. Everything stays on this device - nothing is uploaded except street addresses for the map lookup.
     &middot; <a href="#/admin">Admin</a></small>
 </footer>
 
@@ -54,6 +54,11 @@
     <li>Do <b>not</b> use "Microsoft Print to PDF" - that one turns the text into a picture.
         The app can still read those (with text recognition), but it's slower and can make spelling mistakes.</li>
   </ol>
+
+  <h3>PDF or CSV?</h3>
+  <p>The <b>CSV export</b> from Alba is best if you can get it: it has the exact map location of every address
+     (no lookups, no "approximate" warnings), and it includes the private notes, where many RVs are written.
+     The PDF works for everyone, but RVs that are only in the private notes won't show up.</p>
 
   <h3>Making a route</h3>
   <ol>
@@ -80,7 +85,8 @@
   </ul>
 
   <h3>Privacy</h3>
-  <p>Territories are saved only in this browser on this device. To find addresses on the map, only the street address
+  <p>Territories are saved only in this browser on this device, and deleted automatically 30 days after loading
+     (or right away with "Delete everything" on the Territories page). To find addresses on the map, only the street address
      (no names or phone numbers) is sent to OpenStreetMap. Driving times come from the free OSRM service
      (only map points are sent). Delete a territory with the Delete button when you're done with it.</p>
 </template>

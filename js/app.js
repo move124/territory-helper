@@ -7,7 +7,7 @@ import { parsePages, parseAddress, isMine, compareAddresses } from "./parse.js";
 import { planRoute, geocodeText } from "./route.js";
 import { downloadXlsx, sheetRows, SHEET_COLUMNS } from "./sheet.js";
 import { noteEntries } from "./notes.js";
-import { parseCsv, toCsv } from "./csv.js";
+import { parseCsv, toCsv, albaCsvToTerritories } from "./csv.js";
 import { cleanNotes } from "./clean.js";
 
 const $app = document.getElementById("app");
@@ -114,9 +114,9 @@ function home() {
   const all = Object.values(territories()).sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
   $app.innerHTML = `
     <h2>My territories</h2>
-    <p>Load a territory PDF from Alba. (In Alba: Print the territory, then pick
-       <b>Save as PDF</b> in Chrome/Edge. <a href="#/help">More help</a>)</p>
-    <p><input type="file" id="pdf" accept="application/pdf,.pdf" multiple></p>
+    <p>Load a territory from Alba: the <b>CSV export</b> (best - exact map locations and private RV notes)
+       or the printed <b>PDF</b> (Print, then <b>Save as PDF</b> in Chrome/Edge). <a href="#/help">More help</a></p>
+    <p><input type="file" id="pdf" accept="application/pdf,.pdf,.csv,text/csv" multiple></p>
     <pre id="status" class="status"></pre>
     ${
       all.length
@@ -139,9 +139,18 @@ function home() {
         .join("")}
     </table>`
         : `<p><i>No territories loaded yet.</i></p>`
-    }`;
+    }
+    <p><small>Territories are deleted from this device automatically ${KEEP_DAYS} days after they're loaded.</small>
+       <button id="wipe" class="small">Delete everything</button></p>`;
 
   document.getElementById("pdf").onchange = (e) => importFiles([...e.target.files], (t) => home());
+  document.getElementById("wipe").onclick = () => {
+    if (!confirm("Delete ALL territories, routes and saved map locations from this device?")) return;
+    for (const k of Object.keys(localStorage)) {
+      if (k === "th_terrs" || k.startsWith("th_route_") || k.startsWith("th_geo")) localStorage.removeItem(k);
+    }
+    home();
+  };
   bindButtons();
 }
 
@@ -171,21 +180,27 @@ async function importFiles(files, after) {
   for (const f of files) {
     log(`--- ${f.name} ---`);
     try {
-      const { pages, ocr } = await readPdf(f, log);
-      const t = parsePages(pages, f.name);
-      t.ocr = ocr;
-      t.loaded = today();
-      t.fileName = f.name;
-      if (getTerr(t.code) && !confirm(`${t.code} is already loaded. Replace it with this PDF?`)) {
-        log("Skipped.");
-        continue;
+      let terrs;
+      if (/\.csv$/i.test(f.name) || f.type === "text/csv") {
+        terrs = albaCsvToTerritories(await f.text());
+      } else {
+        const { pages, ocr } = await readPdf(f, log);
+        terrs = [{ ...parsePages(pages, f.name), ocr }];
       }
-      putTerr(t);
-      localStorage.removeItem("th_route_" + t.code);
-      log(`OK: ${t.code} ${t.name} - ${t.addresses.length} addresses.`);
-      if (ocr) log("(Read with text recognition - double check names and addresses.)");
-      for (const w of t.warnings) log("WARNING: " + w);
-      after && after(t);
+      for (const t of terrs) {
+        t.loaded = today();
+        t.fileName = f.name;
+        if (getTerr(t.code) && !confirm(`${t.code} is already loaded. Replace it with this file?`)) {
+          log(`Skipped ${t.code}.`);
+          continue;
+        }
+        putTerr(t);
+        localStorage.removeItem("th_route_" + t.code);
+        log(`OK: ${t.code} ${t.name} - ${t.addresses.length} addresses.`);
+        if (t.ocr) log("(Read with text recognition - double check names and addresses.)");
+        for (const w of t.warnings) log("WARNING: " + w);
+        after && after(t);
+      }
       log("");
     } catch (e) {
       console.error(e);
@@ -535,8 +550,8 @@ function sheet(code) {
   const t = code ? getTerr(code) : null;
   $app.innerHTML = `
     <h2>PDF to spreadsheet</h2>
-    <p>Pick a territory PDF. You get an Excel file (.xlsx), one territory per sheet, sorted by address.</p>
-    <p><input type="file" id="pdf" accept="application/pdf,.pdf" multiple></p>
+    <p>Pick a territory PDF or Alba CSV export. You get an Excel file (.xlsx), one territory per sheet, sorted by address.</p>
+    <p><input type="file" id="pdf" accept="application/pdf,.pdf,.csv,text/csv" multiple></p>
     <pre id="status" class="status"></pre>
     ${
       all.length
@@ -703,6 +718,13 @@ function help() {
 }
 
 // ---------- start ----------
+// names and phone numbers shouldn't sit on a phone forever
+const KEEP_DAYS = 30;
+function deleteExpired() {
+  const cutoff = new Date(Date.now() - KEEP_DAYS * 864e5).toISOString().slice(0, 10);
+  for (const t of Object.values(territories())) if (!t.loaded || t.loaded < cutoff) deleteTerr(t.code);
+}
+deleteExpired();
 render();
 
 if ("serviceWorker" in navigator && location.protocol === "https:") {

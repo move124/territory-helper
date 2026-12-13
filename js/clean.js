@@ -8,6 +8,8 @@
 //  4. Keep "Canada411" (optional).
 //  5. Do Not Call addresses and notes with no dates are left alone and marked for checking.
 
+import { RV_RE, isMine } from "./parse.js";
+
 // dates like 2026-10-31, 2026/03/26, 2026.03.26, 7/5/25, 06/06/2026
 const DATE = /\b(?:(\d{4})[-/.](\d{1,2})[-/.](\d{1,3})|(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2}))\b/g;
 
@@ -18,7 +20,6 @@ function toIso(m) {
   return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0").slice(0, 2)}`;
 }
 
-const RV_RE = /\b(R\.?\s?V\.?|B\.?\s?S\.?)(?:\s*(?:by|-|:))?\s+((?:sister|brother|sis\.?|bro\.?)\s+)?([A-Z][\w.'-]*(?:\s+(?!through\b|by\b)[A-Z][\w.'-]*){0,3})/i;
 const CANADA411 = /\bcanada\s?4?11\b/gi;
 // Memorial (MI) and convention (RC) invitation codes: MI26, mi2026, RC 2025, 2025RC
 const CAMPAIGN = /\b(?:(mi|rc)\s?(20\d\d|\d\d)|(20\d\d)\s?(rc|mi))\b/gi;
@@ -144,5 +145,13 @@ if (typeof process !== "undefined" && process.argv?.[1]?.endsWith("clean.js")) {
   assert.equal(cleanNotes("2026-07-25 RC26, 2025-07-12 NH 2025RC MI26").notes, "2026-07-25 RC26");
   assert.equal(cleanNotes("RV Diocena Alay-ay 2025-04-05 NH, left mi25 2021-03-17 mi21 mi26").notes, "RV Diocena Alay-ay / mi26");
   assert.equal(cleanNotes("7/5/25 RC 25 / 2025-03-29 MI25").notes, "7/5/25 RC 25");
+  // whose RV is it?
+  assert.ok(isMine("Ruth A.", "Ruth Austria"));
+  assert.ok(isMine("Alma", "Alma Montero"));
+  assert.ok(isMine("Alma Montero", "alma"));
+  assert.ok(isMine("Lorna Gamboa", "Lorna Gamboa"));
+  assert.ok(!isMine("Remy Delos Reyes", "Lorna Gamboa"));
+  assert.ok(!isMine("Ruth Austria", "Rose Doromal"));
+  assert.ok(!isMine("Ruth Austria", "Ruth Bautista"));
   console.log("clean.js self-check OK");
 }
