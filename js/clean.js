@@ -20,6 +20,8 @@ function toIso(m) {
 
 const RV_RE = /\b(R\.?\s?V\.?|B\.?\s?S\.?)(?:\s*(?:by|-|:))?\s+((?:sister|brother|sis\.?|bro\.?)\s+)?([A-Z][\w.'-]*(?:\s+(?!through\b|by\b)[A-Z][\w.'-]*){0,3})/i;
 const CANADA411 = /\bcanada\s?4?11\b/gi;
+// Memorial (MI) and convention (RC) invitation codes: MI26, mi2026, RC 2025, 2025RC
+const CAMPAIGN = /\b(?:(mi|rc)\s?(20\d\d|\d\d)|(20\d\d)\s?(rc|mi))\b/gi;
 // campaign codes that carry a year: MI26, mi2026, RC26, RC 2025, 2025RC, wp21.2
 const CODE_YEAR = /\b(?:(?:mi|rc|wp|kt)\s?(20\d\d|\d\d)|(20\d\d)\s?(?:rc|mi))\b/gi;
 
@@ -76,6 +78,25 @@ export function cleanNotes(notes, opts = {}) {
   dated.sort((a, b) => b.d.localeCompare(a.d));
   let newest = dated[0].e;
 
+  // "MI26" / "RC2025" are often added with no date. Guess when: Memorial invitations start in March,
+  // convention invitations in June. If that's newer than every dated entry, it's the most recent thing.
+  let guess = null;
+  for (const e of entries) {
+    for (const m of e.matchAll(CAMPAIGN)) {
+      const y = parseInt(m[2] || m[3], 10);
+      const year = y < 100 ? 2000 + y : y;
+      const kind = (m[1] || m[4]).toUpperCase();
+      const d = `${year}-${kind === "MI" ? "03" : "06"}-01`;
+      if (d > dated[0].d && (!guess || d > guess.d)) {
+        guess = { d, code: tidy(m[0]), kind, year, text: dateOf(e) ? tidy(m[0]) : e };
+      }
+    }
+  }
+  if (guess) {
+    newest = guess.text;
+    flags.push(`"${guess.code}" has no date - guessed ${guess.kind === "MI" ? "March" : "June"} ${guess.year}, newer than ${dated[0].d}`);
+  }
+
   const extras = [];
   const rv = original.match(RV_RE);
   if (keepRv && rv) {
@@ -88,8 +109,8 @@ export function cleanNotes(notes, opts = {}) {
   // take RV / Canada411 text out of the kept entry (it's added back separately, or dropped)
   newest = tidy(newest.replace(RV_RE, "").replace(CANADA411, ""));
 
-  // a code like "MI26" anywhere outside the kept entry might be newer than it
-  const keptYear = parseInt(dated[0].d.slice(0, 4), 10);
+  // other codes with a year (wp, kt) can't be dated: just point them out if their year is newer
+  const keptYear = parseInt((guess ? guess.d : dated[0].d).slice(0, 4), 10);
   const elsewhere = entries.filter((x) => x !== dated[0].e).join(" ");
   const newer = new Set();
   for (const m of elsewhere.matchAll(CODE_YEAR)) {
@@ -113,9 +134,15 @@ if (typeof process !== "undefined" && process.argv?.[1]?.endsWith("clean.js")) {
   assert.equal(cleanNotes("2026-07-25 RC26, Canada411 2025-12-13 NH").notes, "2026-07-25 RC26");
   assert.equal(cleanNotes("Request - Do not call", { status: "Do not call" }).changed, false);
   assert.equal(cleanNotes("Please find name").changed, false);
-  assert.ok(cleanNotes("2023-08-11 visited MI26").flags.length === 0);
-  assert.ok(cleanNotes("2025-04-05 NH 2023-08-11 visited MI26").flags.some((f) => f.includes("MI26")));
-  assert.ok(cleanNotes("2023-08-11 visited / MI26").flags.some((f) => f.includes("MI26")));
+  // undated campaign code newer than every date wins
+  assert.equal(cleanNotes("2025-04-05 NH 2023-08-11 visited MI26").notes, "MI26");
+  assert.equal(cleanNotes("2025-03-16 NH, left mi25 / Side door MI26").notes, "Side door MI26");
+  assert.equal(cleanNotes("MI26, 2025-12-13 NH / 2025-07-12 RC25").notes, "MI26");
+  assert.ok(cleanNotes("MI26, 2025-12-13 NH").flags.some((f) => f.includes("guessed March 2026")));
+  // ...but not when a dated entry is newer than the guess
+  assert.equal(cleanNotes("2026-10-31 (C) T-sfr-TG / 2025-07-12 RC 2025 MI26").notes, "2026-10-31 (C) T-sfr-TG");
+  assert.equal(cleanNotes("2026-07-25 RC26, 2025-07-12 NH 2025RC MI26").notes, "2026-07-25 RC26");
+  assert.equal(cleanNotes("RV Diocena Alay-ay 2025-04-05 NH, left mi25 2021-03-17 mi21 mi26").notes, "RV Diocena Alay-ay / mi26");
   assert.equal(cleanNotes("7/5/25 RC 25 / 2025-03-29 MI25").notes, "7/5/25 RC 25");
   console.log("clean.js self-check OK");
 }
